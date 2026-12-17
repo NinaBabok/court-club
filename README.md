@@ -1,13 +1,16 @@
 # Court Club
 
-A mobile-first prototype for finding a sports venue, booking a slot, and inviting another player to join a game.
+A mobile-first prototype for finding sports venues, booking courts, and organizing games.
 
 ## Try it locally
 
-Clone the repository and open `index.html` in a browser. No build or dependencies are required.
+Clone the repository and open `index.html` in a modern browser. No build or installation is required.
 
-1. Filter by sport and book a slot as Alex.
-2. In **My bookings**, select **Post a game**.
-3. Switch the **Demo player** to Mia and select **Join game**.
+- **Find a sports venue:** Enter a French city or postcode and choose tennis, badminton, or football. Searching requires an internet connection. Real venues are listed for discovery only and cannot be booked through the demo.
+- **Try a booking:** Book a demo slot, select **Post a game** under **My bookings**, then switch to another demo player to join.
+- **Create account:** Choose **Player** or **Sports club** and use a test email and a password you do not use elsewhere. Club signup leads to venue setup.
+- **Club dashboard:** Register a demo venue, add numbered courts or pitches, and manage its daily availability and bookings. This view stays open for testing.
 
-The demo uses fictional venues and sample availability. Changes stay in browser storage. There are no real accounts, shared bookings, or payments.
+Accounts and bookings stay in browser storage. This is not production authentication and does not verify emails, accept payments, or make real reservations.
+
+See the [roadmap](ROADMAP.md) for planned features.
