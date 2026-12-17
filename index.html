@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Court Club — Sports booking prototype</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f5f6ed; color: #192b24; font: 1rem/1.55 system-ui, sans-serif; }
+    header, main { max-width: 66rem; margin: auto; padding: 1.25rem; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; }
+    header strong { letter-spacing: .12em; }
+    .hero { background: #193a2d; color: #fff; border-radius: 1.5rem; padding: clamp(1.25rem, 5vw, 3.5rem); }
+    .eyebrow { color: #d9ee95; text-transform: uppercase; letter-spacing: .13em; font-size: .85rem; font-weight: 750; }
+    h1 { font-size: clamp(2.35rem, 7vw, 4.75rem); line-height: 1; letter-spacing: -.055em; margin: .4em 0 .24em; max-width: 12ch; }
+    h2 { font-size: 1.7rem; margin: 0; }
+    h3 { margin: 0; }
+    p { margin: .4em 0; }
+    section { margin: 1.6rem 0; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .75rem; }
+    .card { padding: 1rem; background: white; border: 1px solid #d9dfd4; border-radius: 1rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
+    button, select { font: inherit; padding: .45rem .75rem; border-radius: .55rem; border: 1px solid #52665b; background: #fff; color: inherit; min-height: 2.75rem; }
+    button:not(:disabled) { cursor: pointer; }
+    button.primary { background: #193a2d; color: white; border-color: #193a2d; }
+    button:disabled { border-color: #c5cec7; color: #52665b; }
+    :focus-visible { outline: 3px solid #356dc9; outline-offset: 2px; }
+    .muted { color: #4d6055; }
+    #status { min-height: 1.55em; margin-top: 1rem; font-weight: 650; }
+    [data-error="true"] { color: #a02222; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>COURT CLUB</strong>
+    <label>Demo player
+      <select id="player">
+        <option value="Alex">Alex</option>
+        <option value="Mia">Mia</option>
+      </select>
+    </label>
+  </header>
+  <main>
+    <div class="hero">
+      <p class="eyebrow">Zagreb · Local demo</p>
+      <h1>Find a court. Find a game.</h1>
+      <p>Reserve a slot, then invite another player to join you.</p>
+    </div>
+    <p class="muted">Sample venues, times and distances from central Zagreb. Changes stay in this browser. No real bookings or payments.</p>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section aria-labelledby="courts-heading">
+      <div class="row">
+        <h2 id="courts-heading">Nearby venues</h2>
+        <label>Sport
+          <select id="sport">
+            <option value="all">All sports</option>
+            <option>Tennis</option>
+            <option>Badminton</option>
+            <option>Football</option>
+          </select>
+        </label>
+      </div>
+      <div id="venues" class="grid"></div>
+    </section>
+    <section aria-labelledby="bookings-heading">
+      <h2 id="bookings-heading" tabindex="-1">My bookings</h2>
+      <div id="bookings" class="grid"></div>
+    </section>
+    <section aria-labelledby="games-heading">
+      <h2 id="games-heading" tabindex="-1">Community games</h2>
+      <div id="games" class="grid"></div>
+    </section>
+  </main>
+  <script>
+    const venues = [
+      { id: 'park', name: 'Park Tennis Courts', sport: 'Tennis', distance: 1.4, slots: ['17:00', '18:00'] },
+      { id: 'hall', name: 'Westside Badminton Hall', sport: 'Badminton', distance: 3.1, slots: ['16:00', '19:00'] },
+      { id: 'pitch', name: 'Riverside Football Pitch', sport: 'Football', distance: 4.6, slots: ['17:30', '20:00'] }
+    ];
+    const storageKey = 'court-club-demo-v1';
+    const players = ['Alex', 'Mia'];
+    const playerSelect = document.querySelector('#player');
+    const sportSelect = document.querySelector('#sport');
+    const status = document.querySelector('#status');
+    let state;
+
+    function show(message, error = false) {
+      status.textContent = message;
+      status.dataset.error = String(error);
+    }
+
+    function load() {
+      try {
+        const saved = localStorage.getItem(storageKey);
+        const data = saved === null ? [] : JSON.parse(saved);
+        if (!Array.isArray(data) || !data.every(item => item &&
+          venues.some(venue => item.venue === venue.id && venue.slots.includes(item.time)) &&
+          players.includes(item.owner) && typeof item.published === 'boolean' &&
+          (item.guest === null || (item.published && players.includes(item.guest) && item.owner !== item.guest))) ||
+          new Set(data.map(item => `${item.venue}/${item.time}`)).size !== data.length) {
+          throw new Error('Invalid demo data');
+        }
+        return data;
+      } catch {
+        show('Saved demo data could not be read. Allow browser storage or clear this demo’s site data, then reload.', true);
+        return null;
+      }
+    }
+
+    function update(change, text, focusTarget) {
+      const current = load();
+      if (current === null) {
+        state = null;
+        render();
+        return;
+      }
+      if (!change(current)) {
+        state = current;
+        render();
+        show('That option is no longer available.', true);
+        return;
+      }
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(current));
+      } catch {
+        show('The change could not be saved. Check browser storage settings.', true);
+        return;
+      }
+      state = current;
+      render();
+      show(text);
+      document.querySelector(focusTarget).focus();
+    }
+
+    function node(tag, text, className) {
+      const element = document.createElement(tag);
+      if (text) element.textContent = text;
+      if (className) element.className = className;
+      return element;
+    }
+
+    function button(text, action, primary = false) {
+      const element = node('button', text, primary ? 'primary' : '');
+      element.type = 'button';
+      element.disabled = !action;
+      if (action) element.addEventListener('click', action);
+      return element;
+    }
+
+    function card(title, details) {
+      const element = node('article', '', 'card');
+      element.append(node('h3', title), node('p', details, 'muted'));
+      return element;
+    }
+
+    function find(items, venue, time) {
+      return items.find(item => item.venue === venue && item.time === time);
+    }
+
+    function render() {
+      const player = playerSelect.value;
+      const sport = sportSelect.value;
+      const nearby = document.querySelector('#venues');
+      const bookings = document.querySelector('#bookings');
+      const games = document.querySelector('#games');
+      nearby.replaceChildren();
+      bookings.replaceChildren();
+      games.replaceChildren();
+      if (state === null) return;
+
+      for (const venue of venues.filter(item => sport === 'all' || item.sport === sport)) {
+        const element = card(venue.name, `${venue.sport} · ${venue.distance} km · Demo day`);
+        const actions = node('div', '', 'actions');
+        for (const time of venue.slots) {
+          const taken = find(state, venue.id, time);
+          const slot = button(`${time} ${taken ? 'booked' : 'book'}`, taken ? null : () => update(items => {
+            if (find(items, venue.id, time)) return false;
+            items.push({ venue: venue.id, time, owner: player, published: false, guest: null });
+            return true;
+          }, `${venue.name} reserved for ${time}.`, '#bookings-heading'), !taken);
+          slot.setAttribute('aria-label', `${time} ${taken ? 'booked at' : 'book at'} ${venue.name}`);
+          actions.append(slot);
+        }
+        element.append(actions);
+        nearby.append(element);
+      }
+
+      for (const item of state) {
+        const venue = venues.find(entry => entry.id === item.venue);
+        if (item.owner === player) {
+          const booking = card(venue.name, `Demo day · ${item.time}${item.published ? ' · Game posted' : ''}`);
+          if (!item.published) {
+            booking.append(button('Post a game', () => update(items => {
+              const current = find(items, item.venue, item.time);
+              if (!current || current.owner !== player || current.published) return false;
+              current.published = true;
+              return true;
+            }, 'Game posted with one open guest spot.', '#games-heading'), true));
+          }
+          bookings.append(booking);
+        }
+        if (item.published) {
+          const game = card(venue.name, `${venue.sport} · ${item.time} · Hosted by ${item.owner}`);
+          if (item.guest) {
+            game.append(node('p', item.guest === player ? 'You joined · Game full' : `${item.guest} joined · Game full`));
+          } else if (item.owner === player) {
+            game.append(node('p', 'Waiting for one player'));
+          } else {
+            game.append(button('Join game', () => update(items => {
+              const current = find(items, item.venue, item.time);
+              if (!current || !current.published || current.guest || current.owner === player) return false;
+              current.guest = player;
+              return true;
+            }, 'You joined the game.', '#games-heading'), true));
+          }
+          games.append(game);
+        }
+      }
+      if (!bookings.childElementCount) bookings.append(node('p', 'No bookings yet.', 'muted'));
+      if (!games.childElementCount) games.append(node('p', 'No games posted yet. Book a slot to host one.', 'muted'));
+    }
+
+    state = load();
+    playerSelect.addEventListener('change', () => {
+      if (state !== null) show(`Now playing as ${playerSelect.value}.`);
+      render();
+    });
+    sportSelect.addEventListener('change', render);
+    window.addEventListener('storage', event => {
+      if (event.key !== null && event.key !== storageKey) return;
+      state = load();
+      render();
+    });
+    render();
+  </script>
+</body>
+</html>
