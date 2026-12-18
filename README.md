@@ -6,8 +6,9 @@ A mobile-first prototype for finding sports venues, booking courts, and organizi
 
 Clone the repository and open `index.html` in a modern browser. The responsive styling lives in `assets/css/styles.css` and the app behavior in `assets/js/app.js`; no framework, build step, or installation is required.
 
-- **Find a sports venue:** Enter a French city or postcode and choose tennis, badminton, or football. Searching requires an internet connection. Real venues are listed for discovery only and cannot be booked through the demo.
-- **Try a booking:** Book a demo slot, select **Post a game** under **My bookings**, then switch to another demo player to join.
+- **Book a court:** Choose a suggested address, city, or postcode. Court Club venues appear first; select one to see its courts and available times. Demo courts are in Toulouse; club-created venues use the location entered by the club.
+- **Publish a game:** Publish a booked slot from **My bookings**, then switch to another demo player and join it under **Games to join**.
+- **Explore nearby places:** Search OpenStreetMap for sports clubs, courts, playgrounds, gyms, pools, skateparks, and more. Filter by sport, place type, and a 5–50 km radius. Search sends the entered location to OpenStreetMap services; results require an internet connection and depend on map coverage. These listings are not bookable unless the venue also publishes Court Club availability.
 - **Create account:** Choose **Player** or **Sports club** and use a test email and a password you do not use elsewhere. Club signup leads to venue setup.
 - **Club dashboard:** Register a demo venue, add numbered courts or pitches, and manage its daily availability and bookings. This view stays open for testing.
 
