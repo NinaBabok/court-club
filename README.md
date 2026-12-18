@@ -4,7 +4,7 @@ A mobile-first prototype for finding sports venues, booking courts, and organizi
 
 ## Try it locally
 
-Clone the repository and open `index.html` in a modern browser. No build or installation is required.
+Clone the repository and open `index.html` in a modern browser. The responsive styling lives in `assets/css/styles.css` and the app behavior in `assets/js/app.js`; no framework, build step, or installation is required.
 
 - **Find a sports venue:** Enter a French city or postcode and choose tennis, badminton, or football. Searching requires an internet connection. Real venues are listed for discovery only and cannot be booked through the demo.
 - **Try a booking:** Book a demo slot, select **Post a game** under **My bookings**, then switch to another demo player to join.

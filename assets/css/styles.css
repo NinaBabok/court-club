@@ -1,0 +1,68 @@
+* { box-sizing: border-box; }
+:root {
+  color-scheme: light;
+  --ink: #192b24;
+  --green: #193a2d;
+  --green-light: #285d46;
+  --surface: #fff;
+  --border: #d9dfd4;
+  --muted: #4d6055;
+  --radius: 1rem;
+  --shadow: 0 0.6rem 1.8rem #192b2410;
+}
+body { margin: 0; background: #f3f6f1; color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+header, main { max-width: 66rem; margin: auto; padding: 1.25rem; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; }
+header strong { color: var(--green); font-size: .95rem; letter-spacing: .14em; }
+.hero { background: linear-gradient(135deg, var(--green), var(--green-light)); color: #fff; border-radius: 1.5rem; padding: clamp(1.5rem, 5vw, 3.75rem); box-shadow: 0 1rem 2.5rem #193a2d26; }
+.eyebrow { color: #d9ee95; text-transform: uppercase; letter-spacing: .13em; font-size: .85rem; font-weight: 750; }
+h1 { font-size: clamp(2.35rem, 7vw, 4.75rem); line-height: 1; letter-spacing: -.055em; margin: .4em 0 .24em; max-width: 12ch; }
+h2 { font-size: 1.7rem; margin: 0; }
+h3 { margin: 0; }
+p { margin: .4em 0; }
+section { margin: 2rem 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
+.card { padding: 1.15rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+#directory-results .card, #venues .card, #bookings .card, #games .card, #schedule .card { transition: transform .18s ease, box-shadow .18s ease; }
+#directory-results .card:hover, #venues .card:hover, #bookings .card:hover, #games .card:hover, #schedule .card:hover { transform: translateY(-2px); box-shadow: 0 .9rem 2rem #192b2418; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
+button, select, input { font: inherit; padding: .45rem .75rem; border-radius: .65rem; border: 1px solid #9aa99e; background: #fff; color: inherit; min-height: 2.75rem; max-width: 100%; }
+button:not(:disabled) { cursor: pointer; transition: background-color .18s ease, border-color .18s ease, transform .18s ease; }
+button:not(:disabled):hover { border-color: var(--green-light); transform: translateY(-1px); }
+button.primary { background: var(--green); color: white; border-color: var(--green); }
+button.primary:not(:disabled):hover { background: var(--green-light); }
+button:disabled { border-color: #c5cec7; color: var(--muted); }
+:focus-visible { outline: 3px solid #356dc9; outline-offset: 2px; }
+.muted { color: var(--muted); }
+#status { min-height: 1.55em; margin-top: 1rem; font-weight: 650; }
+[data-error="true"] { color: #a02222; }
+[hidden] { display: none !important; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; margin: .75rem 0; }
+.fields label { display: grid; gap: .2rem; align-content: start; font-weight: 650; min-width: 0; }
+fieldset { border: 1px solid #d9dfd4; border-radius: .55rem; margin: 1rem 0; min-width: 0; }
+details summary { cursor: pointer; font-weight: 700; }
+.schedule { list-style: none; padding: 0; margin: .75rem 0 0; }
+.schedule li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; border-top: 1px solid #d9dfd4; padding: .55rem 0; }
+.schedule li span { overflow-wrap: anywhere; }
+.card h3 { overflow-wrap: anywhere; }
+.listing-status { display: inline-block; padding: .2rem .55rem; background: #f5f0d7; color: #594812; border-radius: .45rem; font-size: .9rem; font-weight: 700; }
+.card a { color: var(--green-light); font-weight: 650; }
+dialog { width: min(32rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); color: inherit; border: 1px solid var(--border); border-radius: 1rem; box-shadow: 0 1.5rem 4rem #0003; }
+dialog::backdrop { background: #192b2480; }
+.account-choice { display: flex; align-items: flex-start; gap: .55rem; margin: .55rem 0; cursor: pointer; }
+.account-choice input { min-height: 0; margin-top: .35rem; accent-color: var(--green); }
+.account-choice small { display: block; }
+
+@media (max-width: 38rem) {
+  header, main { padding: 1rem; }
+  header { align-items: flex-start; }
+  header nav { width: 100%; }
+  header nav button { flex: 1 1 auto; }
+  h2 { font-size: 1.45rem; }
+  .hero { border-radius: 1.1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
