@@ -9,10 +9,19 @@
 <body>
   <header>
     <strong>COURT CLUB</strong>
-    <nav class="actions" aria-label="Demo views">
+    <nav class="actions" aria-label="Main navigation">
       <button id="player-view" type="button" class="primary" aria-pressed="true">Player view</button>
       <button id="club-view" type="button" aria-pressed="false">Club dashboard</button>
       <button id="open-signup" type="button" aria-haspopup="dialog">Create account</button>
+      <div class="profile-navigation">
+        <button id="profile-menu-button" type="button" aria-expanded="false" aria-controls="profile-menu">Profile</button>
+        <div id="profile-menu" class="profile-menu" role="group" aria-label="Profile navigation" hidden>
+          <button type="button" data-profile-section="profile">My Profile</button>
+          <button type="button" data-profile-section="bookings">My Bookings</button>
+          <button type="button" data-profile-section="games">My Games</button>
+          <button type="button" data-profile-section="results">My Results <span class="muted">(Coming soon)</span></button>
+        </div>
+      </div>
     </nav>
   </header>
   <dialog id="signup" class="card" aria-labelledby="signup-heading" aria-describedby="signup-note">
@@ -125,19 +134,37 @@
         <p class="muted">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.</p>
       </section>
     </section>
-    <section aria-labelledby="bookings-heading">
-      <div class="row">
-        <h2 id="bookings-heading" tabindex="-1">3. My bookings</h2>
-        <label>Demo player
+    </div>
+    <div id="profile-panel" hidden>
+      <div class="profile-toolbar row">
+        <p id="profile-summary" class="muted">Choose a profile to see its bookings and games.</p>
+        <label>Viewing player
           <select id="player"><option>Alex</option><option>Mia</option></select>
         </label>
       </div>
-      <div id="bookings" class="grid"></div>
-    </section>
-    <section aria-labelledby="games-heading">
-      <h2 id="games-heading" tabindex="-1">4. Games to join</h2>
-      <div id="games" class="grid"></div>
-    </section>
+      <section id="profile-section-profile" aria-labelledby="profile-heading">
+        <h1 id="profile-heading" tabindex="-1">My Profile</h1>
+        <article class="card profile-card">
+          <h2 id="profile-display-name">Alex</h2>
+          <p id="profile-account-type" class="listing-status">Demo player</p>
+          <p id="profile-description" class="muted">Bookings and games for this demo profile are saved in this browser.</p>
+        </article>
+      </section>
+      <section id="profile-section-bookings" aria-labelledby="bookings-heading" hidden>
+        <h1 id="bookings-heading" tabindex="-1">My Bookings</h1>
+        <div id="bookings" class="grid"></div>
+      </section>
+      <section id="profile-section-games" aria-labelledby="games-heading" hidden>
+        <h1 id="games-heading" tabindex="-1">My Games</h1>
+        <div id="games" class="grid"></div>
+      </section>
+      <section id="profile-section-results" aria-labelledby="results-heading" hidden>
+        <h1 id="results-heading" tabindex="-1">My Results</h1>
+        <article class="card">
+          <h2>Match tracking is coming soon</h2>
+          <p class="muted">Your match history and results will appear here when that feature is available.</p>
+        </article>
+      </section>
     </div>
     <div id="club-panel" hidden>
       <div class="hero">

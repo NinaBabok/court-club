@@ -13,6 +13,13 @@ const legacyKey = 'court-club-demo-v1';
 const players = ['Alex', 'Mia'];
 const byId = id => document.getElementById(id);
 const playerSelect = byId('player');
+const profileMenuButton = byId('profile-menu-button');
+const profileNavigation = profileMenuButton.closest('.profile-navigation');
+const profileMenu = byId('profile-menu');
+const profileSummary = byId('profile-summary');
+const profileDisplayName = byId('profile-display-name');
+const profileAccountType = byId('profile-account-type');
+const profileDescription = byId('profile-description');
 const sportSelect = byId('sport');
 const status = byId('status');
 const signup = byId('signup');
@@ -61,6 +68,7 @@ const sportAliases = {
 const localDate = new Date();
 const today = `${localDate.getFullYear()}-${String(localDate.getMonth() + 1).padStart(2, '0')}-${String(localDate.getDate()).padStart(2, '0')}`;
 let activeView = 'player';
+let profileSection = 'profile';
 let signedInPlayer;
 let checkingCredentials = false;
 let state;
@@ -282,6 +290,15 @@ function renderPlayer() {
     account.role === 'player' && (!account.credentials || account.name === signedInPlayer)).map(account => account.name) ?? [];
   options(playerSelect, [...players, ...availablePlayers].map(name => [name, name]));
   const player = playerSelect.value;
+  const account = state?.accounts.find(item => item.role === 'player' && nameKey(item.name) === nameKey(player));
+  profileMenuButton.textContent = `Profile · ${player}`;
+  profileMenuButton.setAttribute('aria-label', `Open profile navigation for ${player}`);
+  profileSummary.textContent = `Viewing ${player}'s profile and activity.`;
+  profileDisplayName.textContent = player;
+  profileAccountType.textContent = account ? 'Player account' : 'Demo player';
+  profileDescription.textContent = account
+    ? 'Your account, bookings and games are stored in this browser for this demo.'
+    : 'Bookings and games for this demo profile are saved in this browser.';
   const sport = sportSelect.value;
   const date = playDate.value;
   const nearby = byId('venues');
@@ -331,7 +348,7 @@ function renderPlayer() {
                 item.areas.some(target => areaKey(target) === slot.area) && item.slots.includes(time))) return false;
               data.entries.push({ ...slot, owner: player, published: false, guest: null });
               return true;
-            }, `${label} reserved at ${venue.name} for ${time}.`, 'bookings-heading') : null, available);
+            }, `${label} reserved at ${venue.name} for ${time}.`, null) : null, available);
             reserve.setAttribute('aria-label', `${time} ${availability} at ${venue.name}, ${label}`);
             actions.append(reserve);
           }
@@ -361,7 +378,7 @@ function renderPlayer() {
           if (!current || current.owner !== player || current.published) return false;
           current.published = true;
           return true;
-        }, 'Game published with one open guest spot.', 'games-heading'), true));
+        }, 'Game published with one open guest spot.', null), true));
       }
       bookings.append(booking);
     }
@@ -774,6 +791,31 @@ function renderClub() {
 function render() {
   if (activeView === 'club') renderClub();
   else renderPlayer();
+  renderProfileSections();
+}
+
+function renderProfileSections() {
+  for (const section of ['profile', 'bookings', 'games', 'results']) {
+    const active = activeView === 'profile' && profileSection === section;
+    byId(`profile-section-${section}`).hidden = !active;
+    const button = profileMenu.querySelector(`[data-profile-section="${section}"]`);
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+}
+
+function closeProfileMenu(returnFocus = false) {
+  profileMenu.hidden = true;
+  profileMenuButton.setAttribute('aria-expanded', 'false');
+  if (returnFocus) profileMenuButton.focus();
+}
+
+function switchProfileSection(section) {
+  if (!['profile', 'bookings', 'games', 'results'].includes(section)) return;
+  profileSection = section;
+  closeProfileMenu();
+  switchView('profile');
+  byId(`${section}-heading`).focus();
 }
 
 function switchView(view) {
@@ -782,8 +824,12 @@ function switchView(view) {
     const active = name === view;
     byId(`${name}-view`).setAttribute('aria-pressed', String(active));
     byId(`${name}-view`).classList.toggle('primary', active);
-    byId(`${name}-panel`).hidden = !active;
   }
+  byId('player-panel').hidden = view !== 'player';
+  byId('profile-panel').hidden = view !== 'profile';
+  byId('club-panel').hidden = view !== 'club';
+  profileMenuButton.classList.toggle('primary', view === 'profile');
+  closeProfileMenu();
   if (state !== null) show('');
   render();
 }
@@ -982,6 +1028,18 @@ state = load();
 renderCounts();
 byId('player-view').addEventListener('click', () => switchView('player'));
 byId('club-view').addEventListener('click', () => switchView('club'));
+profileMenuButton.addEventListener('click', () => {
+  const opening = profileMenu.hidden;
+  profileMenu.hidden = !opening;
+  profileMenuButton.setAttribute('aria-expanded', String(opening));
+});
+profileMenu.addEventListener('click', event => {
+  const button = event.target.closest('[data-profile-section]');
+  if (button) switchProfileSection(button.dataset.profileSection);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !profileMenu.hidden) closeProfileMenu(true);
+});
 bookingLocation.addEventListener('input', () => {
   bookingLocation.setCustomValidity('');
   selectedLocation = null;
@@ -1019,6 +1077,7 @@ bookingLocation.addEventListener('keydown', event => {
 });
 document.addEventListener('pointerdown', event => {
   if (!locationSearch.contains(event.target)) closeLocationSuggestions();
+  if (!profileNavigation.contains(event.target)) closeProfileMenu();
 });
 byId('booking-search-form').addEventListener('submit', event => {
   event.preventDefault();
