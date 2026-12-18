@@ -10,8 +10,9 @@
   --radius: 1rem;
   --shadow: 0 0.6rem 1.8rem #192b2410;
 }
-body { margin: 0; background: #f3f6f1; color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
-header, main { max-width: 66rem; margin: auto; padding: 1.25rem; }
+body { display: flex; min-height: 100vh; min-height: 100dvh; flex-direction: column; margin: 0; background: #f3f6f1; color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+header, main { width: 100%; max-width: 66rem; margin-inline: auto; padding: 1.25rem; }
+main { flex: 1; }
 header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; }
 header strong { color: var(--green); font-size: .95rem; letter-spacing: .14em; }
 .hero { background: linear-gradient(135deg, var(--green), var(--green-light)); color: #fff; border-radius: 1.5rem; padding: clamp(1.5rem, 5vw, 3.75rem); box-shadow: 0 1rem 2.5rem #193a2d26; }
