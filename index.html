@@ -10,7 +10,7 @@
   <header>
     <strong>COURT CLUB</strong>
     <nav class="actions" aria-label="Main navigation">
-      <button id="player-view" type="button" class="primary" aria-pressed="true">Player view</button>
+      <button id="player-view" type="button" class="primary" aria-pressed="true">Home</button>
       <button id="club-view" type="button" aria-pressed="false">Club dashboard</button>
       <button id="open-signup" type="button" aria-haspopup="dialog">Create account</button>
       <div class="profile-navigation">
@@ -66,18 +66,35 @@
       <div class="actions" id="account-options"></div>
     </details>
   </dialog>
+  <dialog id="booking-edit-dialog" class="card" aria-labelledby="booking-edit-heading">
+    <form id="booking-edit-form">
+      <h2 id="booking-edit-heading">Modify booking</h2>
+      <p class="muted">Choose an available venue, court and time for your booking.</p>
+      <div class="fields">
+        <label for="edit-booking-venue">Venue <select id="edit-booking-venue" required></select></label>
+        <label for="edit-booking-date">Date <input id="edit-booking-date" type="date" required></label>
+        <label for="edit-booking-area">Court or pitch <select id="edit-booking-area" required></select></label>
+        <label for="edit-booking-time">Available time <select id="edit-booking-time" required></select></label>
+      </div>
+      <p id="booking-edit-error" role="alert" data-error="true"></p>
+      <div class="actions">
+        <button type="submit" class="primary">Save changes</button>
+        <button id="cancel-booking-edit" type="button">Keep booking</button>
+      </div>
+    </form>
+  </dialog>
   <main>
     <p id="status" role="status" aria-live="polite"></p>
     <div id="player-panel">
     <div class="hero">
-      <p class="eyebrow">OpenStreetMap · Local demo</p>
+      <p class="eyebrow">French Ministry of Sports · Local demo</p>
       <h1><span>Find a court.</span><span>Find a game.</span></h1>
       <p>Start with your location, book a court, then invite someone to play.</p>
     </div>
     <section aria-labelledby="courts-heading">
       <h2 id="courts-heading">1. Find a court</h2>
       <form id="booking-search-form">
-        <div class="fields">
+        <div class="fields booking-fields">
           <label for="booking-location">Your address, place or postcode
             <span class="location-search">
               <input id="booking-location" name="location" required maxlength="100" autocomplete="street-address" placeholder="Start typing an address or place" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="location-suggestions">
@@ -99,8 +116,8 @@
               <option>Climbing</option>
             </select>
           </label>
-          <label for="osm-category">Place type
-            <select id="osm-category">
+          <label for="facility-category">Facility type
+            <select id="facility-category">
               <option value="all">All sport &amp; recreation places</option>
               <option value="clubs">Sports clubs &amp; centres</option>
               <option value="courts">Courts, pitches &amp; tracks</option>
@@ -110,7 +127,7 @@
               <option value="skateparks">Skateparks</option>
             </select>
           </label>
-          <label for="search-radius">Search radius
+          <label class="search-radius-field" for="search-radius">Search radius
             <select id="search-radius">
               <option value="5">5 km</option>
               <option value="10" selected>10 km</option>
@@ -119,19 +136,19 @@
             </select>
           </label>
         </div>
-        <button type="submit" class="primary">Search nearby places</button>
+        <button type="submit" class="primary">Search nearby facilities</button>
       </form>
       <p id="location-status" class="muted" role="status" aria-live="polite">Choose a suggested address to confirm your search location.</p>
-      <p class="muted">Your location is sent to OpenStreetMap services to find places. Results depend on map coverage.</p>
+      <p class="muted">Address suggestions use OpenStreetMap’s Photon service. Nearby facility listings come from the French Ministry of Sports Data ES directory.</p>
       <p id="booking-results-status" class="muted" role="status">Enter your city or postcode to find venues in that area.</p>
-      <h3 id="booking-results-heading" tabindex="-1">2. Establishments on Court Club</h3>
+      <h3 id="booking-results-heading" tabindex="-1">2. Court Club venues</h3>
       <div id="venues" class="grid"></div>
-      <section aria-labelledby="osm-heading">
-        <h3 id="osm-heading">Other nearby establishments</h3>
-        <p class="muted">OpenStreetMap listings help you discover local clubs, courts, playgrounds and more. Confirm availability directly with places that do not offer Court Club booking.</p>
-        <p id="osm-status" class="muted" role="status">Search a location to explore nearby places.</p>
-        <div id="osm-results" class="grid"></div>
-        <p class="muted">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.</p>
+      <section aria-labelledby="directory-heading">
+        <h3 id="directory-heading">Nearby sports facilities</h3>
+        <p class="muted">These discovery listings are from Data ES, the French Ministry of Sports’ public facility directory. They are not bookable through Court Club unless the venue is also registered on the platform.</p>
+        <p id="directory-status" class="muted" role="status">Search a location to explore nearby Data ES facilities.</p>
+        <div id="directory-results" class="grid"></div>
+        <p class="muted">Source: <a href="https://equipements.sports.gouv.fr/explore/dataset/data-es/" target="_blank" rel="noopener noreferrer">Data ES · French Ministry of Sports</a>.</p>
       </section>
     </section>
     </div>
@@ -221,6 +238,7 @@
       </section>
     </div>
   </main>
+  <footer><small>Copyright © NinaStudio 2026</small></footer>
   <script src="assets/js/app.js" defer></script>
 </body>
 </html>

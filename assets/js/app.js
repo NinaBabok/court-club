@@ -1,13 +1,7 @@
 const sports = ['Tennis', 'Badminton', 'Football'];
 const complex = 'Multi-sport complex';
 const maxAreas = 20;
-const sampleVenues = [
-  ['park', 'Park Tennis Courts', 'Tennis', ['17:00', '18:00']],
-  ['hall', 'Westside Badminton Hall', 'Badminton', ['16:00', '19:00']],
-  ['pitch', 'Riverside Football Pitch', 'Football', ['17:30', '20:00']]
-].map(([id, name, type, slots]) => ({
-  id, name, type, location: 'Toulouse, 31000', slots, duration: 60, areas: [{ sport: type, number: 1 }]
-}));
+const placeholderVenueIds = new Set(['park', 'hall', 'pitch']);
 const storageKey = 'court-club-demo-v2';
 const legacyKey = 'court-club-demo-v1';
 const players = ['Alex', 'Mia'];
@@ -20,6 +14,13 @@ const profileSummary = byId('profile-summary');
 const profileDisplayName = byId('profile-display-name');
 const profileAccountType = byId('profile-account-type');
 const profileDescription = byId('profile-description');
+const bookingEditDialog = byId('booking-edit-dialog');
+const bookingEditForm = byId('booking-edit-form');
+const bookingEditError = byId('booking-edit-error');
+const editBookingVenue = byId('edit-booking-venue');
+const editBookingDate = byId('edit-booking-date');
+const editBookingArea = byId('edit-booking-area');
+const editBookingTime = byId('edit-booking-time');
 const sportSelect = byId('sport');
 const status = byId('status');
 const signup = byId('signup');
@@ -36,43 +37,46 @@ const locationSearch = bookingLocation.closest('.location-search');
 const locationSuggestions = byId('location-suggestions');
 const locationStatus = byId('location-status');
 const bookingResultsStatus = byId('booking-results-status');
-const osmCategory = byId('osm-category');
+const facilityCategory = byId('facility-category');
 const searchRadius = byId('search-radius');
-const osmResults = byId('osm-results');
-const osmStatus = byId('osm-status');
+const directoryResults = byId('directory-results');
+const directoryStatus = byId('directory-status');
 const scheduleDate = byId('schedule-date');
 const scheduleArea = byId('schedule-area');
 const areaSport = byId('area-sport');
-const osmLeisureValues = 'sports_centre|stadium|pitch|track|fitness_centre|fitness_station|playground|park|recreation_ground|swimming_pool|golf_course|ice_rink|water_park|miniature_golf|sports_hall|skate_park|climbing';
-const osmAmenityValues = 'gym|sports_centre|dojo|swimming_pool|public_bath|climbing';
-const osmCategorySelectors = {
-  all: [`["sport"]`, `["club"="sport"]`, `["leisure"~"${osmLeisureValues}"]`, `["amenity"~"${osmAmenityValues}"]`],
-  clubs: [`["club"="sport"]`, `["leisure"~"sports_centre|stadium|sports_hall"]`, `["amenity"="sports_centre"]`],
-  courts: [`["sport"]`, `["leisure"~"pitch|track|golf_course|stadium|sports_hall"]`],
-  parks: [`["leisure"~"playground|park|recreation_ground"]`],
-  fitness: [`["leisure"~"fitness_centre|fitness_station"]`, `["amenity"="gym"]`],
-  pools: [`["leisure"~"swimming_pool|water_park"]`, `["amenity"~"swimming_pool|public_bath"]`],
-  skateparks: [`["leisure"="skate_park"]`, `["sport"~"skateboard|skateboarding",i]`]
-};
-const sportAliases = {
+const directorySportTerms = {
   Tennis: ['tennis'],
-  Badminton: ['badminton'],
-  Football: ['football', 'soccer', 'futsal'],
-  Basketball: ['basketball'],
-  Volleyball: ['volleyball'],
-  Swimming: ['swimming'],
-  Running: ['running', 'athletics'],
-  Skateboarding: ['skateboarding', 'skateboard'],
-  Climbing: ['climbing', 'sport climbing']
+  Badminton: ['badminton', 'volant'],
+  Football: ['football', 'futsal'],
+  Basketball: ['basketball', 'basket-ball'],
+  Volleyball: ['volleyball', 'volley-ball'],
+  Swimming: ['natation', 'piscine', 'aquatique'],
+  Running: ['athletisme', 'course a pied', 'running'],
+  Skateboarding: ['skate', 'roller'],
+  Climbing: ['escalade', 'climbing']
+};
+const directorySportFilters = {
+  Tennis: "equip_type_name = 'Court de tennis'",
+  Badminton: "aps_name = 'Badminton / Jeu de volant'",
+  Football: "aps_name = 'Football / Football en salle (Futsal)'"
+};
+const directoryCategoryTerms = {
+  clubs: ['club', 'centre', 'complexe', 'stade'],
+  courts: ['court', 'terrain', 'piste', 'plateau', 'gymnase', 'salle'],
+  parks: ['parc', 'aire de jeux', 'recreation'],
+  fitness: ['fitness', 'musculation', 'forme'],
+  pools: ['piscine', 'natation', 'aquatique', 'nautique'],
+  skateparks: ['skate', 'roller']
 };
 const localDate = new Date();
 const today = `${localDate.getFullYear()}-${String(localDate.getMonth() + 1).padStart(2, '0')}-${String(localDate.getDate()).padStart(2, '0')}`;
 let activeView = 'player';
 let profileSection = 'profile';
+let editingBooking;
 let signedInPlayer;
 let checkingCredentials = false;
 let state;
-let osmRequest;
+let directoryRequest;
 let suggestionRequest;
 let suggestionTimer;
 let suggestions = [];
@@ -80,7 +84,6 @@ let activeSuggestion = -1;
 let selectedLocation = null;
 let selectedVenueId = null;
 let searchedLocation = '';
-const osmDataCache = new Map();
 
 function minutes(time) {
   const [hour, minute] = time.split(':').map(Number);
@@ -171,21 +174,22 @@ function load() {
   try {
     const saved = localStorage.getItem(storageKey);
     let data;
+    let removedPlaceholders = false;
     if (saved === null) {
-      const legacy = JSON.parse(localStorage.getItem(legacyKey) ?? '[]');
-      data = { venues: structuredClone(sampleVenues), entries: legacy.map(item => ({
-        ...item, date: today, area: areaKey(sampleVenues.find(venue => venue.id === item.venue).areas[0])
-      })) };
+      data = { venues: [], entries: [], accounts: [] };
     } else {
       data = JSON.parse(saved);
     }
     if (!data || typeof data !== 'object') throw new Error('Invalid demo data');
     if (!Object.hasOwn(data, 'accounts')) data.accounts = [];
     if (Array.isArray(data.venues)) {
-      for (const venue of data.venues) {
-        if (sampleVenues.some(sample => sample.id === venue.id) && venue.location === 'Demo venue') {
-          venue.location = 'Toulouse, 31000';
-        }
+      const venueCount = data.venues.length;
+      data.venues = data.venues.filter(venue => !placeholderVenueIds.has(venue?.id));
+      removedPlaceholders = data.venues.length !== venueCount;
+      if (Array.isArray(data.entries)) {
+        const entryCount = data.entries.length;
+        data.entries = data.entries.filter(entry => !placeholderVenueIds.has(entry?.venue));
+        removedPlaceholders ||= data.entries.length !== entryCount;
       }
     }
     if (!Array.isArray(data.accounts) || !data.accounts.every(account => account &&
@@ -200,7 +204,7 @@ function load() {
     const emails = data.accounts.filter(account => account.credentials).map(account => account.credentials.email);
     if (new Set(accountNames.map(nameKey)).size !== accountNames.length) throw new Error('Duplicate demo account');
     if (new Set(emails).size !== emails.length) throw new Error('Duplicate demo email');
-    if (!data || !Array.isArray(data.venues) || !data.venues.length ||
+    if (!data || !Array.isArray(data.venues) ||
       !data.venues.every(venue => venue && typeof venue.id === 'string' &&
         typeof venue.name === 'string' && typeof venue.location === 'string' &&
         [...sports, complex].includes(venue.type) && [30, 60, 90].includes(venue.duration) &&
@@ -220,6 +224,14 @@ function load() {
         (item.guest === null || (item.published && names.includes(item.guest) && item.owner !== item.guest))) ||
       new Set(data.entries.map(item => `${item.venue}/${item.area}/${item.date}/${item.time}`)).size !== data.entries.length) {
       throw new Error('Invalid demo data');
+    }
+    if (removedPlaceholders && saved !== null) {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(data));
+      } catch (error) {
+        console.error('Could not remove fictional sample venues from browser storage', error);
+        show('Fictional sample venues could not be removed from browser storage.', true);
+      }
     }
     return data;
   } catch {
@@ -308,7 +320,7 @@ function renderPlayer() {
   bookings.replaceChildren();
   games.replaceChildren();
   bookingResultsStatus.textContent = searchedLocation
-    ? 'Select a Court Club establishment to view its available courts and times.'
+    ? 'Select a registered Court Club venue to view its available courts and times.'
     : 'Confirm your location, then search to see establishments in the area.';
   if (state === null) return;
 
@@ -319,11 +331,11 @@ function renderPlayer() {
     nearby.append(node('p', 'Choose a play date.', 'muted'));
   } else {
     const matchingVenues = state.venues.filter(venue =>
-      venueMatchesLocation(venue, selectedLocation) && venueMatchesCategory(osmCategory.value) &&
+      venueMatchesLocation(venue, selectedLocation) && venueMatchesCategory(facilityCategory.value) &&
       venue.areas.some(area => sport === 'all' || area.sport === sport));
     bookingResultsStatus.textContent = matchingVenues.length
-      ? `${matchingVenues.length} bookable ${matchingVenues.length === 1 ? 'establishment' : 'establishments'} found. Choose one to view its courts and times.`
-      : 'No Court Club establishments match this area. Explore nearby places from OpenStreetMap below.';
+      ? `${matchingVenues.length} bookable ${matchingVenues.length === 1 ? 'venue' : 'venues'} found. Choose one to view its courts and times.`
+      : 'No Court Club venues are registered in this area yet. Nearby public facilities are listed below.';
     for (const venue of matchingVenues) {
       const areas = venue.areas.filter(area => sport === 'all' || area.sport === sport);
       if (!areas.length) continue;
@@ -361,7 +373,7 @@ function renderPlayer() {
       }
       nearby.append(element);
     }
-    if (!nearby.childElementCount) nearby.append(node('p', 'No bookable Court Club establishments were found.', 'muted'));
+    if (!nearby.childElementCount) nearby.append(node('p', 'No Court Club venues are registered in this area yet.', 'muted'));
   }
 
   const entries = [...state.entries].sort((a, b) => `${a.date}/${a.time}`.localeCompare(`${b.date}/${b.time}`));
@@ -372,6 +384,26 @@ function renderPlayer() {
     const details = `${areaLabel(area)} · ${dayLabel(item.date)} · ${slotLabel(venue, item.time)}`;
     if (item.owner === player) {
       const booking = card(venue.name, details + (item.published ? ' · Game published' : ''));
+      const bookingHeader = node('div', '', 'booking-card-header');
+      const bookingTitle = booking.querySelector('h3');
+      const menu = node('details', '', 'booking-actions');
+      const menuTrigger = node('summary', '⋮');
+      menuTrigger.setAttribute('aria-label', `Booking options for ${venue.name}`);
+      menu.append(menuTrigger);
+      const menuOptions = node('div', '', 'booking-menu-options');
+      menuOptions.append(
+        button('Modify', () => {
+          menu.open = false;
+          openBookingEditor(item);
+        }),
+        button('Cancel', () => {
+          menu.open = false;
+          cancelBooking(item);
+        })
+      );
+      menu.append(menuOptions);
+      bookingHeader.append(bookingTitle, menu);
+      booking.prepend(bookingHeader);
       if (!item.published && item.date >= today) {
         booking.append(button('Publish game', () => update(data => {
           const current = find(data, item);
@@ -404,6 +436,95 @@ function renderPlayer() {
   if (!bookings.childElementCount) bookings.append(node('p', 'No bookings yet.', 'muted'));
   if (!games.childElementCount) games.append(node('p', 'No games published yet. Book a court and publish your slot to invite a player.', 'muted'));
 }
+
+function sameBooking(entry, booking) {
+  return entry.venue === booking.venue && entry.area === booking.area &&
+    entry.date === booking.date && entry.time === booking.time && entry.owner === booking.owner;
+}
+
+function updateBookingTimeOptions() {
+  const venue = state?.venues.find(item => item.id === editBookingVenue.value);
+  const area = venue?.areas.find(item => areaKey(item) === editBookingArea.value);
+  const date = editBookingDate.value;
+  const choices = venue && area && validDate(date) && date >= today
+    ? venue.slots.filter(time => !state.entries.some(entry =>
+      entry.venue === venue.id && entry.area === areaKey(area) && entry.date === date && entry.time === time &&
+      !sameBooking(entry, editingBooking)))
+    : [];
+  options(editBookingTime, choices.map(time => [time, slotLabel(venue, time)]));
+  editBookingTime.disabled = choices.length === 0;
+  bookingEditForm.querySelector('[type="submit"]').disabled = choices.length === 0;
+  bookingEditError.textContent = choices.length ? '' : 'No available times for this court on that date.';
+}
+
+function updateBookingAreaOptions() {
+  const venue = state?.venues.find(item => item.id === editBookingVenue.value);
+  options(editBookingArea, venue?.areas.map(area => [areaKey(area), areaLabel(area)]) ?? []);
+  if (venue && editingBooking?.venue === venue.id &&
+    venue.areas.some(area => areaKey(area) === editingBooking.area)) {
+    editBookingArea.value = editingBooking.area;
+  }
+  updateBookingTimeOptions();
+}
+
+function openBookingEditor(booking) {
+  editingBooking = { ...booking };
+  bookingEditError.textContent = '';
+  options(editBookingVenue, state.venues.map(venue => [venue.id, venue.name]));
+  editBookingVenue.value = booking.venue;
+  editBookingDate.min = today;
+  editBookingDate.value = booking.date < today ? today : booking.date;
+  updateBookingAreaOptions();
+  bookingEditDialog.showModal();
+}
+
+function cancelBooking(booking) {
+  const warning = booking.guest
+    ? 'Cancel this booking and its published game? The joined player will lose the reservation too.'
+    : booking.published ? 'Cancel this booking and remove its published game?' : 'Cancel this booking?';
+  if (!window.confirm(warning)) return;
+  update(data => {
+    const current = find(data, booking);
+    if (!current || current.owner !== playerSelect.value) return false;
+    data.entries.splice(data.entries.indexOf(current), 1);
+    return true;
+  }, 'Booking canceled.', 'bookings-heading');
+}
+
+bookingEditForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const booking = editingBooking;
+  const venue = state?.venues.find(item => item.id === editBookingVenue.value);
+  const area = venue?.areas.find(item => areaKey(item) === editBookingArea.value);
+  const date = editBookingDate.value;
+  const time = editBookingTime.value;
+  if (!booking || !venue || !area || !validDate(date) || date < today || !venue.slots.includes(time)) {
+    bookingEditError.textContent = 'Choose a valid future date, venue, court and available time.';
+    return;
+  }
+  const newSlot = { venue: venue.id, area: areaKey(area), date, time };
+  const saved = update(data => {
+    const current = find(data, booking);
+    if (!current || current.owner !== booking.owner) return false;
+    const occupied = find(data, newSlot);
+    if (occupied && occupied !== current) return false;
+    Object.assign(current, newSlot);
+    return true;
+  }, 'Booking updated.', null, message => { bookingEditError.textContent = message; });
+  if (saved) {
+    editingBooking = undefined;
+    bookingEditDialog.close();
+    byId('bookings-heading').focus();
+  }
+});
+
+editBookingVenue.addEventListener('change', updateBookingAreaOptions);
+editBookingArea.addEventListener('change', updateBookingTimeOptions);
+editBookingDate.addEventListener('change', updateBookingTimeOptions);
+byId('cancel-booking-edit').addEventListener('click', () => {
+  editingBooking = undefined;
+  bookingEditDialog.close();
+});
 
 function options(select, choices) {
   const selected = select.value;
@@ -460,7 +581,7 @@ function selectLocationSuggestion(suggestion) {
   bookingLocation.value = selectedLocation.label;
   bookingLocation.setCustomValidity('');
   closeLocationSuggestions();
-  invalidateOsmSearch();
+  invalidateDirectorySearch();
   renderPlayer();
   locationStatus.dataset.error = 'false';
   locationStatus.textContent = `Location confirmed: ${selectedLocation.label}`;
@@ -516,212 +637,162 @@ async function loadLocationSuggestions(query) {
   }
 }
 
-function startOsmRequest() {
-  osmRequest?.abort();
-  osmRequest = new AbortController();
-  osmResults.replaceChildren();
-  osmStatus.textContent = 'Searching OpenStreetMap…';
-  osmStatus.dataset.error = 'false';
-  return osmRequest.signal;
+function startDirectoryRequest() {
+  directoryRequest?.abort();
+  directoryRequest = new AbortController();
+  directoryResults.replaceChildren();
+  directoryStatus.textContent = 'Searching the Ministry of Sports directory…';
+  directoryStatus.dataset.error = 'false';
+  return directoryRequest.signal;
 }
 
-async function osmElements(place, radius, category, sport, signal) {
-  const cacheKey = `${place.lat.toFixed(5)},${place.lon.toFixed(5)},${radius},${category},${sport}`;
-  if (osmDataCache.has(cacheKey)) return osmDataCache.get(cacheKey);
-  const distance = radius * 1000;
-  const sportFilter = sport === 'all' ? '' :
-    `["sport"~"(^|[;,])(${(sportAliases[sport] ?? [normalizeLocation(sport)]).join('|')})([;,]|$)",i]`;
-  const selectors = osmCategorySelectors[category] ?? osmCategorySelectors.all;
-  const features = selectors.map(selector =>
-    `nwr(around:${distance},${place.lat},${place.lon})${selector}${sportFilter};`).join('');
-  const query = `[out:json][timeout:25];(${features});out center tags 1000;`;
-  const response = await fetch('https://overpass-api.de/api/interpreter', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-    body: new URLSearchParams({ data: query }),
-    signal
-  });
-  if (!response.ok) throw new Error(`OpenStreetMap Overpass API returned HTTP ${response.status}`);
-  const data = await response.json();
-  if (!Array.isArray(data.elements)) throw new Error('OpenStreetMap returned invalid place data');
-  osmDataCache.set(cacheKey, data.elements);
-  return data.elements;
+async function directoryFetch(params, signal) {
+  const url = new URL('https://equipements.sports.gouv.fr/api/explore/v2.1/catalog/datasets/data-es/records');
+  url.search = new URLSearchParams(params);
+  const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+  if (!response.ok) throw new Error(`Data ES returned HTTP ${response.status}`);
+  return response.json();
 }
 
-function matchesOsmCategory(tags, category) {
-  const leisure = tags.leisure;
-  switch (category) {
-    case 'clubs':
-      return tags.club === 'sport' || ['sports_centre', 'stadium', 'sports_hall'].includes(leisure) ||
-        tags.amenity === 'sports_centre';
-    case 'courts':
-      return ['pitch', 'track', 'golf_course', 'stadium', 'sports_hall'].includes(leisure) ||
-        (Boolean(tags.sport) && !['playground', 'park', 'recreation_ground', 'fitness_centre',
-          'fitness_station', 'swimming_pool', 'water_park', 'skate_park'].includes(leisure));
-    case 'parks':
-      return ['playground', 'park', 'recreation_ground'].includes(leisure);
-    case 'fitness':
-      return ['fitness_centre', 'fitness_station'].includes(leisure) || tags.amenity === 'gym';
-    case 'pools':
-      return ['swimming_pool', 'water_park'].includes(leisure) ||
-        ['swimming_pool', 'public_bath'].includes(tags.amenity);
-    case 'skateparks':
-      return leisure === 'skate_park' || ['skateboard', 'skateboarding'].includes(tags.sport);
-    default:
-      return true;
+async function fetchFacilities(place, radius, sport, signal) {
+  const point = `geom'POINT(${place.lon} ${place.lat})'`;
+  const sportFilter = directorySportFilters[sport] ? ` and ${directorySportFilters[sport]}` : '';
+  const where = `within_distance(equip_coordonnees, ${point}, ${radius * 1000}m) and inst_hs_bool = 'Non' and equip_ouv_public_bool = 'true'${sportFilter}`;
+  const records = [];
+  const pageSize = 100;
+
+  for (let offset = 0; ; ) {
+    const data = await directoryFetch({
+      where,
+      order_by: `distance(equip_coordonnees, ${point})`,
+      select: 'inst_numero,inst_nom,inst_adresse,inst_cp,new_name,equip_coordonnees,equip_type_name,aps_name',
+      limit: String(pageSize),
+      offset: String(offset)
+    }, signal);
+    if (!Array.isArray(data.results)) throw new Error('Data ES returned an invalid facility list');
+    if (signal.aborted) return [];
+    if (!data.results.length) return records;
+    records.push(...data.results);
+    offset += data.results.length;
+    if (Number.isInteger(data.total_count) && offset >= data.total_count) return records;
+    if (data.results.length < pageSize && !Number.isInteger(data.total_count)) return records;
+    if (data.results.length < pageSize && offset >= data.total_count) return records;
   }
 }
 
-function matchesOsmSport(tags, sport) {
-  if (sport === 'all') return true;
-  const aliases = sportAliases[sport] ?? [normalizeLocation(sport)];
-  const values = (tags.sport ?? '').split(/[;,]/).map(value => normalizeLocation(value.trim()));
-  return values.some(value => aliases.includes(value));
+function recordText(record) {
+  return normalizeLocation(`${record.aps_name ?? ''} ${record.equip_type_name ?? ''}`);
 }
 
-function osmCategoryLabel(tags) {
-  if (tags.club === 'sport') return 'Sports club';
-  const labels = {
-    sports_centre: 'Sports centre',
-    stadium: 'Stadium',
-    sports_hall: 'Sports hall',
-    pitch: 'Sports pitch',
-    track: 'Sports track',
-    playground: 'Playground',
-    park: 'Park',
-    recreation_ground: 'Recreation ground',
-    fitness_centre: 'Fitness centre',
-    fitness_station: 'Fitness station',
-    swimming_pool: 'Swimming pool',
-    water_park: 'Water park',
-    golf_course: 'Golf course',
-    ice_rink: 'Ice rink',
-    miniature_golf: 'Miniature golf',
-    skate_park: 'Skatepark',
-    gym: 'Gym',
-    dojo: 'Dojo'
-  };
-  return labels[tags.leisure] ?? labels[tags.amenity] ??
-    (tags.sport ? tags.sport.replaceAll('_', ' ') : 'Sports & recreation');
+function matchesFacilityFilters(record, category, sport) {
+  const text = recordText(record);
+  if (sport !== 'all' && !(directorySportTerms[sport] ?? [normalizeLocation(sport)])
+    .some(term => text.includes(normalizeLocation(term)))) return false;
+  return category === 'all' ||
+    (directoryCategoryTerms[category] ?? []).some(term => text.includes(normalizeLocation(term)));
 }
 
-function osmAddress(tags) {
-  const street = [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ');
-  return [street, tags['addr:postcode'], tags['addr:city'] || tags['addr:town'] || tags['addr:village']]
-    .filter(Boolean).join(', ');
-}
-
-function appendOsmLink(container, label, value, protocol = 'https:') {
-  if (!value) return;
-  const link = node('a', label);
-  if (protocol === 'tel:') {
-    link.href = `tel:${value.replace(/[^\d+]/g, '')}`;
-  } else {
-    try {
-      const url = new URL(value.startsWith('http') ? value : `https://${value}`);
-      if (!['http:', 'https:'].includes(url.protocol)) return;
-      link.href = url.href;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-    } catch {
-      return;
-    }
-  }
-  container.append(link);
-}
-
-function osmPlaceCard({ element, tags, distance }) {
-  const type = osmCategoryLabel(tags);
-  const title = tags.name || tags['name:en'] || tags.operator || type;
-  const details = [type, tags.sport?.replaceAll(';', ', '), osmAddress(tags), `${distance.toFixed(1)} km`]
+function directoryPlaceCard(place) {
+  const title = place.record.inst_nom || place.record.new_name || 'Sports facility';
+  const type = place.record.equip_type_name || place.record.aps_name || 'Sports facility';
+  const sportNames = [...place.sports].filter(name => name !== type);
+  const address = [
+    place.record.inst_adresse,
+    place.record.inst_cp,
+    place.record.new_name !== title ? place.record.new_name : ''
+  ].filter(Boolean).join(', ');
+  const details = [type, sportNames.join(', '), address, `${place.distance.toFixed(1)} km`]
     .filter(Boolean).join(' · ');
-  const venue = card(title, details);
-  venue.append(node('p', 'OpenStreetMap listing · Court Club availability is not listed here.', 'listing-status'));
-  if (tags.opening_hours) venue.append(node('p', `Hours: ${tags.opening_hours}`, 'muted'));
-  const links = node('p', '', 'actions');
-  appendOsmLink(links, 'Website', tags.website || tags['contact:website']);
-  appendOsmLink(links, 'Call', tags.phone || tags['contact:phone'], 'tel:');
-  const map = node('a', 'View on OpenStreetMap');
-  map.href = `https://www.openstreetmap.org/${element.type}/${element.id}`;
+  const element = card(title, details);
+  element.append(node('p', 'French Ministry of Sports · Data ES listing', 'listing-status'));
+  const map = node('a', 'View location on map');
+  map.href = `https://www.openstreetmap.org/?mlat=${place.coordinates.lat}&mlon=${place.coordinates.lon}#map=17/${place.coordinates.lat}/${place.coordinates.lon}`;
   map.target = '_blank';
   map.rel = 'noopener noreferrer';
+  const links = node('p', '', 'actions');
   links.append(map);
-  venue.append(links);
-  return venue;
+  element.append(links);
+  return element;
 }
 
-function renderOsmPlaces(elements, place, category, sport, radius, query) {
-  const platformVenueNames = new Set((state?.venues ?? [])
-    .filter(venue => venueMatchesLocation(venue, selectedLocation))
-    .map(venue => normalizeLocation(venue.name)));
-  const places = elements.map(element => {
-    const tags = element.tags ?? {};
-    const lat = element.lat ?? element.center?.lat;
-    const lon = element.lon ?? element.center?.lon;
-    const title = tags.name || tags['name:en'] || tags.operator || osmCategoryLabel(tags);
-    if (!['node', 'way', 'relation'].includes(element.type) || !Number.isSafeInteger(element.id) || element.id < 1 ||
-      !Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180 ||
-      !matchesOsmCategory(tags, category) || !matchesOsmSport(tags, sport) ||
-      platformVenueNames.has(normalizeLocation(title))) return null;
-    return { element, tags, lat, lon, distance: distanceKm(place.lat, place.lon, { lat, lon }) };
-  }).filter(Boolean).sort((a, b) => a.distance - b.distance);
-  const truncated = elements.length >= 1000;
+function renderDirectoryPlaces(records, place, category, sport, radius, query) {
+  const facilities = new Map();
+  for (const record of records) {
+    const coordinates = record.equip_coordonnees;
+    if (!record.inst_nom || !coordinates || !Number.isFinite(coordinates.lat) || !Number.isFinite(coordinates.lon) ||
+      !matchesFacilityFilters(record, category, sport)) continue;
+    const key = record.inst_numero || `${record.inst_nom}|${record.inst_adresse}|${record.inst_cp}`;
+    const existing = facilities.get(key);
+    if (existing) {
+      if (record.aps_name) existing.sports.add(record.aps_name);
+      continue;
+    }
+    facilities.set(key, {
+      record,
+      coordinates,
+      distance: distanceKm(place.lat, place.lon, coordinates),
+      sports: new Set(record.aps_name ? [record.aps_name] : [])
+    });
+  }
+
+  const places = [...facilities.values()].sort((a, b) => a.distance - b.distance);
+  const total = places.length;
   let shownCount = 0;
   let moreButton;
   function updateStatus() {
-    const total = `${truncated ? 'at least ' : ''}${places.length}`;
-    osmStatus.dataset.error = 'false';
-    osmStatus.textContent = `Showing ${shownCount} of ${total} matching places within ${radius} km of ${query}.`;
+    directoryStatus.dataset.error = 'false';
+    directoryStatus.textContent = `Showing ${shownCount} of ${total} Data ES facilities within ${radius} km of ${query}, nearest first.`;
   }
   function appendNextPage() {
-    const next = places.slice(shownCount, shownCount + 30);
-    for (const placeResult of next) osmResults.append(osmPlaceCard(placeResult));
-    shownCount += next.length;
+    for (const facility of places.slice(shownCount, shownCount + 30)) {
+      directoryResults.append(directoryPlaceCard(facility));
+    }
+    shownCount = Math.min(shownCount + 30, places.length);
     updateStatus();
   }
   function updateMoreButton() {
     moreButton?.remove();
     moreButton = null;
     if (shownCount < places.length) {
-      moreButton = button(`Show ${Math.min(30, places.length - shownCount)} more places`, () => {
+      moreButton = button(`Show ${Math.min(30, places.length - shownCount)} more facilities`, () => {
         appendNextPage();
         updateMoreButton();
       });
-      osmResults.append(moreButton);
+      directoryResults.append(moreButton);
     }
   }
   if (!places.length) {
-    osmStatus.dataset.error = 'false';
-    osmStatus.textContent = `No places matched these filters within ${radius} km of ${query}. Try another sport, place type or radius.`;
+    directoryStatus.dataset.error = 'false';
+    directoryStatus.textContent = `No public sports facilities in Data ES matched these filters within ${radius} km of ${query}.`;
     return;
   }
   appendNextPage();
   updateMoreButton();
 }
 
-async function searchOsmPlaces(place, signal) {
+async function searchSportsFacilities(place, signal) {
   const radius = Number(searchRadius.value);
-  osmStatus.textContent = `Searching within ${radius} km of ${place.label}…`;
-  const elements = await osmElements(place, radius, osmCategory.value, sportSelect.value, signal);
+  directoryStatus.textContent = `Searching official sports facilities within ${radius} km of ${place.label}…`;
+  const records = await fetchFacilities(place, radius, sportSelect.value, signal);
   if (signal.aborted) return;
-  renderOsmPlaces(elements, place, osmCategory.value, sportSelect.value, radius, place.label);
+  renderDirectoryPlaces(records, place, facilityCategory.value, sportSelect.value, radius, place.label);
 }
 
-function osmSearchFailed(error, signal) {
+function directorySearchFailed(error, signal) {
   if (signal.aborted) return;
-  console.error('OpenStreetMap search failed', error);
-  osmResults.replaceChildren();
-  osmStatus.dataset.error = 'true';
-  osmStatus.textContent = 'OpenStreetMap could not be loaded. Check your connection and try again.';
+  console.error('Ministry of Sports directory search failed', error);
+  directoryResults.replaceChildren();
+  directoryStatus.dataset.error = 'true';
+  directoryStatus.textContent = 'The Ministry of Sports directory could not be loaded. Check your connection and try again.';
 }
 
-function invalidateOsmSearch() {
-  osmRequest?.abort();
-  osmResults.replaceChildren();
-  osmStatus.dataset.error = 'false';
-  osmStatus.textContent = searchedLocation
-    ? 'Filters changed. Search again to refresh nearby OpenStreetMap places.'
-    : 'Confirm a location and search to view nearby places.';
+function invalidateDirectorySearch() {
+  directoryRequest?.abort();
+  directoryResults.replaceChildren();
+  directoryStatus.dataset.error = 'false';
+  directoryStatus.textContent = searchedLocation
+    ? 'Filters changed. Search again to refresh nearby Data ES facilities.'
+    : 'Confirm a location and search to view nearby Data ES facilities.';
 }
 
 function manageSlot(venue, area, slot, entry) {
@@ -1048,7 +1119,7 @@ bookingLocation.addEventListener('input', () => {
   clearTimeout(suggestionTimer);
   suggestionRequest?.abort();
   closeLocationSuggestions();
-  invalidateOsmSearch();
+  invalidateDirectorySearch();
   renderPlayer();
   const query = bookingLocation.value.trim();
   if (query.length < 3) {
@@ -1092,16 +1163,16 @@ byId('booking-search-form').addEventListener('submit', event => {
   searchedLocation = selectedLocation.label;
   selectedVenueId = null;
   const place = selectedLocation;
-  const signal = startOsmRequest();
+  const signal = startDirectoryRequest();
   renderPlayer();
   byId('booking-results-heading').focus();
-  searchOsmPlaces(place, signal).catch(error => osmSearchFailed(error, signal));
+  searchSportsFacilities(place, signal).catch(error => directorySearchFailed(error, signal));
 });
-osmCategory.addEventListener('change', () => {
-  invalidateOsmSearch();
+facilityCategory.addEventListener('change', () => {
+  invalidateDirectorySearch();
   renderPlayer();
 });
-searchRadius.addEventListener('change', invalidateOsmSearch);
+searchRadius.addEventListener('change', invalidateDirectorySearch);
 manageVenue.addEventListener('change', () => {
   scheduleArea.value = 'all';
   renderClub();
@@ -1115,7 +1186,7 @@ playerSelect.addEventListener('change', () => {
 });
 sportSelect.addEventListener('change', () => {
   render();
-  invalidateOsmSearch();
+  invalidateDirectorySearch();
 });
 window.addEventListener('storage', event => {
   if (event.key !== null && event.key !== storageKey && event.key !== legacyKey) return;
